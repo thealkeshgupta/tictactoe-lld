@@ -1,0 +1,25 @@
+# Compiled class files
+*.class
+
+# Build output
+/out/
+/bin/
+/target/
+/build/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# IntelliJ (keep project config, ignore workspace noise)
+/.idea/workspace.xml
+/.idea/usage.statistics.xml
+/.idea/shelf/
+/.idea/httpRequests/
+/.idea/dataSources/
+/.idea/dataSources.local.xml
+
+# OS
+.DS_Store
