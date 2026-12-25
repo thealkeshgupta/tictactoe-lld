@@ -4,7 +4,7 @@ import com.tictactoe.model.Board;
 import com.tictactoe.model.Game;
 import com.tictactoe.model.enums.GameStatus;
 import com.tictactoe.model.player.Player;
-import com.tictactoe.strategy.WinningStrategy;
+import com.tictactoe.strategy.winning.WinningStrategy;
 
 import java.util.List;
 

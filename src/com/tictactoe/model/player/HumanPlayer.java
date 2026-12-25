@@ -1,9 +1,9 @@
 package com.tictactoe.model.player;
 
+import com.tictactoe.model.Board;
 import com.tictactoe.model.Cell;
 import com.tictactoe.model.Move;
 import com.tictactoe.model.Symbol;
-import com.tictactoe.model.enums.CellState;
 import com.tictactoe.model.enums.PlayerType;
 
 import java.util.Scanner;
@@ -12,26 +12,22 @@ public class HumanPlayer extends Player {
 
     private static final Scanner sc = new Scanner(System.in);
 
-    public HumanPlayer(String name, int playerId, Symbol symbol) {
+    private HumanPlayer(String name, int playerId, Symbol symbol) {
         super(name, playerId, symbol, PlayerType.HUMAN);
     }
 
-    public HumanPlayer(Builder builder){
+    private HumanPlayer(Builder builder){
         this(builder.name, builder.playerId, builder.symbol);
     }
 
     @Override
-    public Move makeMove() {
+    public Move makeMove(Board board) {
         System.out.print("Enter a row: ");
         int row = sc.nextInt();
         System.out.print("Enter a column: ");
         int col = sc.nextInt();
 
-        Cell cell = new Cell(row, col);
-        cell.setCellState(CellState.FILLED);
-        cell.setPlayer(this);
-
-        return new Move(this, cell);
+        return new Move(this, new Cell(row, col));
     }
 
     public static Builder getBuilder(){

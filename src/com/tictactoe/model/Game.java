@@ -2,7 +2,7 @@ package com.tictactoe.model;
 
 import com.tictactoe.model.enums.GameStatus;
 import com.tictactoe.model.player.Player;
-import com.tictactoe.strategy.WinningStrategy;
+import com.tictactoe.strategy.winning.WinningStrategy;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,7 +33,7 @@ public class Game {
         Player player = players.get(currentPlayer);
 
         System.out.println("It's " + player.getName() + "'s turn");
-        Move move = player.makeMove();
+        Move move = player.makeMove(board);
 
         try {
             board.updateBoard(move);

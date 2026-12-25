@@ -1,4 +1,4 @@
-package com.tictactoe.strategy;
+package com.tictactoe.strategy.winning;
 
 import com.tictactoe.model.Board;
 import com.tictactoe.model.Move;

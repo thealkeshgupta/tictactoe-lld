@@ -26,7 +26,7 @@ List all functional requirements, constraints, and extensibility expectations, a
 | **R2** | `2` to `N - 1` players | `GameBuilder` validates (**Builder Pattern**) |
 | **R3** | User-chosen symbols, no repeats | `GameBuilder` validates (**Builder Pattern**) |
 | **R4** | At most `1` bot | `GameBuilder` validates (**Builder Pattern**) |
-| **R5** | Bot difficulty: `easy` / `medium` / `hard` | `BotPlayingStrategy` + **Factory Pattern** |
+| **R5** | Bot difficulty: `easy` / `medium` / `hard` | `BotStrategy` + **Factory Pattern** |
 | **R6** | Configurable winning rules | `WinningStrategy` + **Factory Pattern** |
 | **R7** | Global undo of the last move | `Move` list + `GameSnapshot` |
 
@@ -305,4 +305,216 @@ classDiagram
     WinningStrategy <|.. BlockWinningStrategy
 ```
 
+---
+
+## Step 3: Project Structure (Current Implementation)
+
+```text
+src/com/tictactoe/
+├── Client.java                         # Entry point / game setup
+├── controller/
+│   └── GameController.java             # Facade for game operations
+├── model/
+│   ├── Board.java                      # N x N grid, validation, board update/print
+│   ├── Cell.java                       # Row/col + state + occupying player
+│   ├── Game.java                       # Core game loop state + makeMove/checkWin/draw
+│   ├── Move.java                       # Player + target cell
+│   ├── Symbol.java                     # Symbol metadata (char + name)
+│   ├── enums/
+│   │   ├── BotStrategyLevel.java       # EASY, MEDIUM, HARD
+│   │   ├── CellState.java              # EMPTY, FILLED, BLOCKED
+│   │   ├── GameStatus.java             # IN_PROGRESS, WON, DRAW
+│   │   └── PlayerType.java             # HUMAN, BOT
+│   └── player/
+│       ├── Player.java                 # Abstract base (name, id, symbol, type)
+│       ├── HumanPlayer.java            # Reads row/col from console
+│       └── BotPlayer.java              # Delegates move decision to BotStrategy
+├── factory/
+│   └── BotStrategyFactory.java         # Maps BotStrategyLevel -> BotStrategy
+└── strategy/
+    ├── bot/
+    │   ├── BotStrategy.java            # Strategy interface
+    │   ├── BotMoveHelper.java          # Shared grid/marker/win-detection helpers
+    │   ├── EasyBotStrategy.java        # First empty cell
+    │   ├── MediumBotStrategy.java      # Win > Block > Random
+    │   └── HardBotStrategy.java        # Win > Block > Minimax (optimal)
+    └── winning/
+        ├── WinningStrategy.java        # Strategy interface
+        ├── RowWinningStrategy.java     # Full row check
+        ├── ColumnWinningStrategy.java  # Full column check
+        └── DiagonalWinningStrategy.java# Main/off diagonal check
+```
+
+---
+
+## Step 4: Game Execution Flow
+
+The current implementation uses a `main()` driver (`Client`) and a `GameController` facade.
+
+```mermaid
+flowchart TD
+    A[Client.main] --> B[Create Players / Symbols / Strategies]
+    B --> C[GameController.startGame]
+    C --> D[Game.Builder validates & builds Game]
+    D --> E{GameStatus == IN_PROGRESS?}
+    E -- Yes --> F[GameController.printBoard]
+    F --> G[GameController.makeMove]
+    G --> H[Game.makeMove]
+    H --> E
+    E -- No --> I{GameStatus}
+    I -- DRAW --> J[Print draw message]
+    I -- WON --> K[Print winner name]
+```
+
+**Key responsibilities:**
+- `Client`: wires concrete players, strategies, and starts the loop.
+- `GameController`: thin facade over `Game`/`Board` operations.
+- `Game`: owns turn order, move validation flow, win/draw evaluation, and state transitions.
+- `Board`: validates bounds/occupied cells and applies the move to the grid.
+
+---
+
+## Step 5: `makeMove()` Flow
+
+### 5.1 Common `Game.makeMove()` flow (used for both Human and Bot)
+
+`Game.makeMove()` is the central turn executor. It asks the current `Player` (polymorphically) to produce a `Move`, applies it to the board, evaluates game state, and advances turn.
+
+```mermaid
+flowchart TD
+    A[Game.makeMove called] --> B[Get current player by turn index]
+    B --> C[Call player.makeMove board]
+    C --> D[Receive Move with target cell]
+    D --> E[Board.updateBoard validates and applies move]
+    E --> F{Valid move?}
+    F -- No: out of bounds / filled cell --> G[Print error and retry makeMove]
+    F -- Yes --> H[Mark cell as FILLED and store player]
+    H --> I[Add move to moves list]
+    I --> J[Check all configured WinningStrategies]
+    J --> K{Any strategy returns win?}
+    K -- Yes --> L[Set gameStatus = WON and winner = player]
+    K -- No --> M{Board full? moves == size * size}
+    M -- Yes --> N[Set gameStatus = DRAW]
+    M -- No --> O[Advance currentPlayer to next player]
+```
+
+### 5.2 Human player `makeMove()` flow
+
+`HumanPlayer.makeMove()` takes input from console and returns a `Move` pointing to the selected cell. The `Game`/`Board` performs actual validation.
+
+```mermaid
+flowchart TD
+    A[Game.makeMove calls HumanPlayer.makeMove] --> B[Prompt: Enter a row]
+    B --> C[Read row from Scanner]
+    C --> D[Prompt: Enter a column]
+    D --> E[Read col from Scanner]
+    E --> F[Create Move with HumanPlayer + new Cell row,col]
+    F --> G[Return Move to Game]
+    G --> H[Board.updateBoard validates bounds and cell state]
+    H --> I{Valid?}
+    I -- No --> J[Game catches exception and retries makeMove]
+    I -- Yes --> K[Cell marked FILLED and move recorded]
+```
+
+### 5.3 Bot player `makeMove()` flow
+
+`BotPlayer.makeMove()` delegates the decision to the configured `BotStrategy` (selected by `BotStrategyFactory` based on `BotStrategyLevel`), then attaches the bot as the move owner.
+
+```mermaid
+flowchart TD
+    A[Game.makeMove calls BotPlayer.makeMove] --> B[BotPlayer selects strategy via BotStrategyFactory/constructor]
+    B --> C[Delegate to BotStrategy.makeMove board]
+    C --> D{Bot difficulty}
+    D -- EASY --> E[EasyBotStrategy picks first empty cell]
+    D -- MEDIUM --> F[MediumBotStrategy: win, block, then random]
+    D -- HARD --> G[HardBotStrategy: win/block, then minimax]
+    E --> H[Strategy returns Move with selected cell]
+    F --> H
+    G --> H
+    H --> I[BotPlayer sets move.player = this bot]
+    I --> J[Return Move to Game for validation and apply]
+```
+
+> For the detailed decision logic inside each strategy, see **Step 6** below.
+
+---
+
+## Step 6: Bot Strategy Decision Flows
+
+### 6.1 Easy Bot (`EasyBotStrategy`)
+Picks the first available empty cell (row-wise scan).
+
+```mermaid
+flowchart TD
+    A[Start] --> B[Scan board row by row, col by col]
+    B --> C{Cell is EMPTY?}
+    C -- Yes --> D[Return Move to that cell]
+    C -- No --> E[Check next cell]
+    E --> B
+    B --> F{No empty cell found}
+    F --> G[Throw IllegalStateException]
+```
+
+### 6.2 Medium Bot (`MediumBotStrategy`)
+Tries to win, then block opponent, else chooses a random empty cell.
+
+```mermaid
+flowchart TD
+    A[Start] --> B[Build char grid + infer bot/opponent marks]
+    B --> C{Can bot win now?}
+    C -- Yes --> D[Return winning move]
+    C -- No --> E{Can opponent win next?}
+    E -- Yes --> F[Return blocking move]
+    E -- No --> G[Collect all empty cells]
+    G --> H{Any empty cell?}
+    H -- No --> I[Throw IllegalStateException]
+    H -- Yes --> J[Pick random empty cell]
+    J --> K[Return move]
+```
+
+### 6.3 Hard Bot (`HardBotStrategy`)
+Uses minimax with alpha-beta pruning. It first checks immediate win/block, then evaluates remaining moves optimally.
+
+```mermaid
+flowchart TD
+    A[Start] --> B[Build char grid + infer bot/opponent marks]
+    B --> C{Immediate winning move?}
+    C -- Yes --> D[Return winning move]
+    C -- No --> E{Immediate blocking move?}
+    E -- Yes --> F[Return blocking move]
+    E -- No --> G[For each empty cell: simulate bot move]
+    G --> H[Run minimax depth+1, minimizing opponent]
+    H --> I[Undo simulation]
+    I --> J{More empty cells?}
+    J -- Yes --> G
+    J -- No --> K[Select move with best score]
+    K --> L[Return best move]
+```
+
+**Minimax scoring (as implemented):**
+- Bot win: `WIN_SCORE - depth` (prefers faster wins)
+- Opponent win: `depth - WIN_SCORE` (prefers slower losses)
+- Draw/full board: `0`
+- Alpha-beta pruning cuts branches that cannot improve the final decision.
+
+---
+
+## Step 7: Winning Evaluation Flow
+
+After a valid move is applied, `Game` checks all configured winning strategies.
+
+```mermaid
+flowchart TD
+    A[Move applied to board] --> B[hasWon = false]
+    B --> C[Iterate winningStrategies]
+    C --> D[strategy.checkWinner board, move]
+    D --> E[hasWon = hasWon OR result]
+    E --> F{More strategies?}
+    F -- Yes --> C
+    F -- No --> G{hasWon?}
+    G -- Yes --> H[Set status WON and winner]
+    G -- No --> I{moves == size * size?}
+    I -- Yes --> J[Set status DRAW]
+    I -- No --> K[Advance to next player]
+```
 ---

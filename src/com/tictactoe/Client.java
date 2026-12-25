@@ -4,26 +4,44 @@ package com.tictactoe;
 import com.tictactoe.controller.GameController;
 import com.tictactoe.model.Game;
 import com.tictactoe.model.Symbol;
+import com.tictactoe.model.enums.BotStrategyLevel;
 import com.tictactoe.model.enums.GameStatus;
+import com.tictactoe.model.player.BotPlayer;
 import com.tictactoe.model.player.HumanPlayer;
 import com.tictactoe.model.player.Player;
-import com.tictactoe.strategy.ColumnWinningStrategy;
-import com.tictactoe.strategy.DiagonalWinningStrategy;
-import com.tictactoe.strategy.RowWinningStrategy;
-import com.tictactoe.strategy.WinningStrategy;
+import com.tictactoe.strategy.winning.ColumnWinningStrategy;
+import com.tictactoe.strategy.winning.DiagonalWinningStrategy;
+import com.tictactoe.strategy.winning.RowWinningStrategy;
+import com.tictactoe.strategy.winning.WinningStrategy;
 
-import java.util.ArrayList;
 import java.util.List;
 
 public class Client {
     public static void main(String[] args) {
         int boardSize = 3;
 
+        HumanPlayer player1 = HumanPlayer.getBuilder()
+                                .setPlayerId(123)
+                                .setName("Alex")
+                                .setSymbol(new Symbol('X', "Cross"))
+                                .build();
+
+        HumanPlayer player2 = HumanPlayer.getBuilder()
+                .setPlayerId(123)
+                .setName("Bob")
+                .setSymbol(new Symbol('O', "Naught"))
+                .build();
+
+        BotPlayer easyBot = BotPlayer.getBuilder()
+                .setPlayerId(123)
+                .setName("Mark")
+                .setSymbol(new Symbol('O', "Naught"))
+                .setLevel(BotStrategyLevel.HARD)
+                .build();
+
         List<Player> players = List.of(
-                new HumanPlayer("Alex", 123,
-                        new Symbol('X', "Cross")),
-                new HumanPlayer("Bob", 456,
-                        new Symbol('O', "Naught"))
+                easyBot,
+                player1
         );
 
         List<WinningStrategy> winningStrategies = List.of(new RowWinningStrategy(boardSize), new ColumnWinningStrategy(boardSize), new DiagonalWinningStrategy(boardSize));
