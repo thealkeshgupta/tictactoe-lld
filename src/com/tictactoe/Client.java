@@ -1,0 +1,33 @@
+package com.tictactoe;
+
+
+import com.tictactoe.controller.GameController;
+import com.tictactoe.model.Game;
+import com.tictactoe.model.Symbol;
+import com.tictactoe.model.player.HumanPlayer;
+import com.tictactoe.model.player.Player;
+import com.tictactoe.strategy.WinningStrategy;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class Client {
+    public static void main(String[] args) {
+        int boardSize = 3;
+
+        List<Player> players = List.of(
+                new HumanPlayer("Alex", 123,
+                        new Symbol('X', "Cross")),
+                new HumanPlayer("Bob", 456,
+                        new Symbol('O', "Naught"))
+        );
+
+        List<WinningStrategy> winningStrategies = new ArrayList<>();
+
+        GameController gameController = new GameController();
+
+        gameController.startGame(boardSize, players, winningStrategies);
+
+        System.out.println("[Checkpoint 1] Game creation Successful");
+    }
+}

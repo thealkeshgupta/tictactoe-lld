@@ -16,13 +16,61 @@ public class Game {
     private GameStatus gameStatus;
     private List<WinningStrategy> winningStrategies;
 
-    public Game(int boardSize, List<Player> players, List<WinningStrategy> winningStrategies) {
+    private Game(int boardSize, List<Player> players, List<WinningStrategy> winningStrategies) {
         this.board = new Board(boardSize);
         this.players = players;
         this.moves = new ArrayList<Move>();
         this.currentPlayer = 0;
         this.gameStatus = GameStatus.IN_PROGRESS;
         this.winningStrategies = winningStrategies;
+    }
+
+    private Game(Builder builder){
+        this(builder.boardSize, builder.players, builder.winningStrategies);
+    }
+
+    public static Builder getBuilder(){
+        return new Builder();
+    }
+
+    public static class Builder {
+        private int boardSize;
+        private List<Player> players;
+        private List<WinningStrategy> winningStrategies;
+
+        public Builder setWinningStrategies(List<WinningStrategy> winningStrategies) {
+            this.winningStrategies = winningStrategies;
+            return this;
+        }
+
+        public Builder setPlayers(List<Player> players) {
+            this.players = players;
+            return this;
+        }
+
+        public Builder setBoardSize(int boardSize) {
+            this.boardSize = boardSize;
+            return this;
+        }
+
+        public Game build(){
+            validate();
+            return new Game(this);
+        }
+
+        public void validate(){
+            if(this.boardSize < 3 || this.boardSize > 15){
+                throw new IllegalArgumentException("Board size should be in range of 3 to 15");
+            }
+
+            if(this.players.size() < 2 || this.players.size() >= this.boardSize){
+                throw new IllegalArgumentException("Number of Players cannot exceed or equal board size or be less than 3");
+            }
+
+//            if(this.winningStrategies.isEmpty()){
+//                throw new IllegalArgumentException("Winning Strategy cannot be empty");
+//            }
+        }
     }
 
     public Board getBoard() {
