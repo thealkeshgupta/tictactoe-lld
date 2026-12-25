@@ -4,7 +4,9 @@ import com.tictactoe.model.enums.GameStatus;
 import com.tictactoe.model.player.Player;
 import com.tictactoe.strategy.winning.WinningStrategy;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 
 public class Game {
@@ -15,6 +17,7 @@ public class Game {
     private int currentPlayer;
     private GameStatus gameStatus;
     private List<WinningStrategy> winningStrategies;
+    private final Deque<GameSnapshot> snapshots = new ArrayDeque<>();
 
     private Game(int boardSize, List<Player> players, List<WinningStrategy> winningStrategies) {
         this.board = new Board(boardSize);
@@ -33,29 +36,88 @@ public class Game {
         Player player = players.get(currentPlayer);
 
         System.out.println("It's " + player.getName() + "'s turn");
-        Move move = player.makeMove(board);
 
         try {
+            Move move = player.makeMove(board);
+
+            GameSnapshot snapshot = createSnapshot();
+
             board.updateBoard(move);
+            snapshots.push(snapshot);
             moves.add(move);
 
-            if(checkMove(move)){
+            if (checkMove(move)) {
                 gameStatus = GameStatus.WON;
                 winner = player;
                 return;
             }
 
-            if(gameDrawn()){
+            if (gameDrawn()) {
                 gameStatus = GameStatus.DRAW;
                 return;
             }
 
             currentPlayer = (currentPlayer + 1) % players.size();
-        } catch(IllegalStateException ex){
+        } catch (UndoException ex) {
+            handleUndoRequest(player);
+        } catch (IllegalStateException ex) {
             System.out.println("Wrong Move : " + ex.getMessage());
             System.out.println("Try again!");
             this.makeMove();
         }
+    }
+
+    private GameSnapshot createSnapshot() {
+        return new GameSnapshot(new Board(board), currentPlayer, gameStatus, winner, moves);
+    }
+
+    /**
+     * Generic undo rule:
+     * - Undo one move at a time.
+     * - If a human requested undo, keep undoing until it is that same human's turn again
+     *   (or no history remains).
+     */
+    private void handleUndoRequest(Player requester) {
+        if (!undoLastMove()) {
+            System.out.println("Nothing to undo.");
+            return;
+        }
+
+        while (snapshotsAvailable() && players.get(currentPlayer) != requester) {
+            if (!undoLastMove()) {
+                break;
+            }
+        }
+
+        if (players.get(currentPlayer) != requester && !snapshotsAvailable()) {
+            System.out.println("Reached the earliest game state; it's " + players.get(currentPlayer).getName() + "'s turn.");
+        }
+    }
+
+    public boolean undoLastMove() {
+        if (snapshots.isEmpty()) {
+            return false;
+        }
+
+        // Roll back stateful winning-strategy counters for the move being undone.
+        if (!moves.isEmpty()) {
+            Move lastMove = moves.get(moves.size() - 1);
+            for (WinningStrategy winningStrategy : winningStrategies) {
+                winningStrategy.onMoveUndone(board, lastMove);
+            }
+        }
+
+        GameSnapshot snapshot = snapshots.pop();
+        this.board = snapshot.getBoard();
+        this.currentPlayer = snapshot.getCurrentPlayer();
+        this.gameStatus = snapshot.getGameStatus();
+        this.winner = snapshot.getWinner();
+        this.moves = new ArrayList<>(snapshot.getMoves());
+        return true;
+    }
+
+    public boolean snapshotsAvailable() {
+        return !snapshots.isEmpty();
     }
 
     public boolean checkMove(Move move){

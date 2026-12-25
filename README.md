@@ -315,11 +315,13 @@ src/com/tictactoe/
 ├── controller/
 │   └── GameController.java             # Facade for game operations
 ├── model/
-│   ├── Board.java                      # N x N grid, validation, board update/print
-│   ├── Cell.java                       # Row/col + state + occupying player
-│   ├── Game.java                       # Core game loop state + makeMove/checkWin/draw
+│   ├── Board.java                      # N x N grid, validation, board update/print, deep copy
+│   ├── Cell.java                       # Row/col + state + occupying player, deep copy
+│   ├── Game.java                       # Core game loop + move/undo/win-draw handling
+│   ├── GameSnapshot.java               # Snapshot of board/turn/status/winner/moves for undo
 │   ├── Move.java                       # Player + target cell
 │   ├── Symbol.java                     # Symbol metadata (char + name)
+│   ├── UndoException.java              # Signal used when human requests undo
 │   ├── enums/
 │   │   ├── BotStrategyLevel.java       # EASY, MEDIUM, HARD
 │   │   ├── CellState.java              # EMPTY, FILLED, BLOCKED
@@ -327,7 +329,7 @@ src/com/tictactoe/
 │   │   └── PlayerType.java             # HUMAN, BOT
 │   └── player/
 │       ├── Player.java                 # Abstract base (name, id, symbol, type)
-│       ├── HumanPlayer.java            # Reads row/col from console
+│       ├── HumanPlayer.java            # Reads row/col from console (or 'u' for undo)
 │       └── BotPlayer.java              # Delegates move decision to BotStrategy
 ├── factory/
 │   └── BotStrategyFactory.java         # Maps BotStrategyLevel -> BotStrategy
@@ -339,10 +341,10 @@ src/com/tictactoe/
     │   ├── MediumBotStrategy.java      # Win > Block > Random
     │   └── HardBotStrategy.java        # Win > Block > Minimax (optimal)
     └── winning/
-        ├── WinningStrategy.java        # Strategy interface
-        ├── RowWinningStrategy.java     # Full row check
-        ├── ColumnWinningStrategy.java  # Full column check
-        └── DiagonalWinningStrategy.java# Main/off diagonal check
+        ├── WinningStrategy.java        # Strategy interface (+ onMoveUndone hook)
+        ├── RowWinningStrategy.java     # Full row check (O(1) map + undo rollback)
+        ├── ColumnWinningStrategy.java  # Full column check (O(1) map + undo rollback)
+        └── DiagonalWinningStrategy.java# Main/off diagonal check (O(1) map + undo rollback)
 ```
 
 ---
@@ -517,4 +519,77 @@ flowchart TD
     I -- Yes --> J[Set status DRAW]
     I -- No --> K[Advance to next player]
 ```
+
+---
+
+## Step 8: Undo Flow (Snapshot Approach)
+
+Undo is implemented using the **Snapshot approach** (R7): before each valid move is applied, the game saves a `GameSnapshot` containing the previous state. Undo restores that snapshot in `O(1)`.
+
+### What is stored in a snapshot
+- Deep copy of `Board` (new `Board` + copied `Cell` objects)
+- `currentPlayer` index
+- `gameStatus`
+- `winner`
+- Copy of `moves` list
+
+### Why this works well here
+- Tic-Tac-Toe state is small, so copying the board is cheap.
+- Restoring a snapshot is simple and safe (no risk of forgetting to revert one field).
+- Winning strategies are `O(1)` and stateful (row/column/diagonal maps), so undo also rolls back strategy counters via `WinningStrategy.onMoveUndone(...)` before restoring the snapshot.
+
+### Generic undo rule (implemented)
+- **Undo primitive:** undo exactly **1 last move** (pop one snapshot and restore state).
+- **Human undo request:** when a human types `u`, `Game` undoes 1 move, then keeps undoing while the current turn is not that same human (or until no history remains).
+- This is generic (no special case for "bot moved last" vs "human moved last") and supports back-to-back undo.
+
+### 8.1 Snapshot save + undo trigger during `makeMove()`
+
+```mermaid
+flowchart TD
+    A[Current player.makeMove board] --> B{Human typed 'u'?}
+    B -- Yes --> C[HumanPlayer throws UndoException]
+    C --> D[Game catches UndoException]
+    D --> E[handleUndoRequest requester]
+    B -- No / Bot move --> F[Move returned]
+    F --> G[Create GameSnapshot from current state]
+    G --> H[Board.updateBoard validates and applies move]
+    H --> I{Valid move?}
+    I -- No --> J[No snapshot pushed; show error and retry]
+    I -- Yes --> K[Push snapshot to snapshots stack]
+    K --> L[Add move / check win / check draw / advance turn]
+```
+
+### 8.2 `handleUndoRequest()` (generic human-undo rule)
+
+```mermaid
+flowchart TD
+    A[handleUndoRequest requester] --> B[undoLastMove]
+    B --> C{Move undone?}
+    C -- No --> D[Print: Nothing to undo]
+    C -- Yes --> E{History exists AND current player != requester?}
+    E -- Yes --> F[undoLastMove]
+    F --> E
+    E -- No --> G{current player != requester AND no history?}
+    G -- Yes --> H[Print: reached earliest state + whose turn]
+    G -- No --> I[Return to game loop; requester can play]
+```
+
+### 8.3 `undoLastMove()` (snapshot restore + strategy rollback)
+
+```mermaid
+flowchart TD
+    A[undoLastMove] --> B{snapshots stack empty?}
+    B -- Yes --> C[Return false]
+    B -- No --> D[Get last move from moves list]
+    D --> E[For each WinningStrategy: onMoveUndone board, lastMove]
+    E --> F[Pop snapshot]
+    F --> G[Restore board/currentPlayer/gameStatus/winner/moves]
+    G --> H[Return true]
+```
+
+### Example outcomes (same generic rule)
+- **Human vs Bot, bot moved last (now human's turn):** undo bot move, then undo human move -> human's turn again.
+- **Human vs Bot, human moved last but bot already responded:** same result when human gets control next (undo bot move, then undo human move).
+- **Human vs Human:** undo until the requesting human's turn is restored (usually undoes 2 plies so the same player can replay).
 ---

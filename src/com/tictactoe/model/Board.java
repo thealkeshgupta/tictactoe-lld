@@ -21,6 +21,18 @@ public class Board {
         }
     }
 
+    // Deep copy constructor used by undo snapshots.
+    public Board(Board other) {
+        this.size = other.size;
+        this.cells = new ArrayList<>();
+        for (int i = 0; i < size; i++) {
+            this.cells.add(new ArrayList<>());
+            for (int j = 0; j < size; j++) {
+                this.cells.get(i).add(new Cell(other.cells.get(i).get(j)));
+            }
+        }
+    }
+
     public void printBoard(){
         for(int i = 0; i<size; i++){
             for(int j = 0; j<size; j++){

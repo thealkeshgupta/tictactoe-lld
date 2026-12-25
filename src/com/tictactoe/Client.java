@@ -32,16 +32,16 @@ public class Client {
                 .setSymbol(new Symbol('O', "Naught"))
                 .build();
 
-        BotPlayer easyBot = BotPlayer.getBuilder()
-                .setPlayerId(123)
+        BotPlayer hardBot = BotPlayer.getBuilder()
+                .setPlayerId(456)
                 .setName("Mark")
                 .setSymbol(new Symbol('O', "Naught"))
                 .setLevel(BotStrategyLevel.HARD)
                 .build();
 
         List<Player> players = List.of(
-                easyBot,
-                player1
+                player1,
+                hardBot
         );
 
         List<WinningStrategy> winningStrategies = List.of(new RowWinningStrategy(boardSize), new ColumnWinningStrategy(boardSize), new DiagonalWinningStrategy(boardSize));

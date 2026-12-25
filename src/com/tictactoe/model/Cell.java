@@ -15,6 +15,14 @@ public class Cell {
         this.cellState = CellState.EMPTY;
     }
 
+    // Copy constructor used for deep-copying board snapshots during undo.
+    public Cell(Cell other) {
+        this.row = other.row;
+        this.col = other.col;
+        this.cellState = other.cellState;
+        this.player = other.player; // Safe to share player reference (players are not mutated per move)
+    }
+
     public void printCell(){
         if(this.cellState.equals(CellState.EMPTY)){
             System.out.print("|     |");

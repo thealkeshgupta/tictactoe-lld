@@ -8,9 +8,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class DiagonalWinningStrategy implements WinningStrategy {
-    int boardSize;
-    Map<Player, Integer> onDiagonalMap;
-    Map<Player, Integer> offDiagonalMap;
+    private final int boardSize;
+    private final Map<Player, Integer> onDiagonalMap;
+    private final Map<Player, Integer> offDiagonalMap;
 
     public DiagonalWinningStrategy(int boardSize) {
         this.boardSize = boardSize;
@@ -41,5 +41,29 @@ public class DiagonalWinningStrategy implements WinningStrategy {
         diagonalMap.put(currPlayer, currCount + 1);
 
         return diagonalMap.get(currPlayer) == boardSize;
+    }
+
+    @Override
+    public void onMoveUndone(Board board, Move move) {
+        Player currPlayer = move.getPlayer();
+        int currRow = move.getCell().getRow();
+        int currCol = move.getCell().getCol();
+
+        if (currRow == currCol) {
+            decrementCount(this.onDiagonalMap, currPlayer);
+        }
+
+        if (currRow + currCol == boardSize - 1) {
+            decrementCount(this.offDiagonalMap, currPlayer);
+        }
+    }
+
+    private void decrementCount(Map<Player, Integer> diagonalMap, Player currPlayer) {
+        int currCount = diagonalMap.getOrDefault(currPlayer, 0);
+        if (currCount <= 1) {
+            diagonalMap.remove(currPlayer);
+        } else {
+            diagonalMap.put(currPlayer, currCount - 1);
+        }
     }
 }

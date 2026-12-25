@@ -4,6 +4,7 @@ import com.tictactoe.model.Board;
 import com.tictactoe.model.Cell;
 import com.tictactoe.model.Move;
 import com.tictactoe.model.Symbol;
+import com.tictactoe.model.UndoException;
 import com.tictactoe.model.enums.PlayerType;
 
 import java.util.Scanner;
@@ -22,12 +23,29 @@ public class HumanPlayer extends Player {
 
     @Override
     public Move makeMove(Board board) {
-        System.out.print("Enter a row: ");
-        int row = sc.nextInt();
-        System.out.print("Enter a column: ");
-        int col = sc.nextInt();
+        System.out.print("Enter row (or 'u' to undo): ");
+        String rowInput = sc.next();
+        if (isUndo(rowInput)) {
+            throw new UndoException();
+        }
 
-        return new Move(this, new Cell(row, col));
+        System.out.print("Enter column (or 'u' to undo): ");
+        String colInput = sc.next();
+        if (isUndo(colInput)) {
+            throw new UndoException();
+        }
+
+        try {
+            int row = Integer.parseInt(rowInput);
+            int col = Integer.parseInt(colInput);
+            return new Move(this, new Cell(row, col));
+        } catch (NumberFormatException ex) {
+            throw new IllegalStateException("Row and column must be numbers");
+        }
+    }
+
+    private boolean isUndo(String input) {
+        return input != null && input.equalsIgnoreCase("u");
     }
 
     public static Builder getBuilder(){

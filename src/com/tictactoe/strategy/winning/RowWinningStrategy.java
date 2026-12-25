@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.Map;
 
 public class RowWinningStrategy implements WinningStrategy {
-    int boardSize;
-    private List<Map<Player, Integer>> rowLookupTable;
+    private final int boardSize;
+    private final List<Map<Player, Integer>> rowLookupTable;
 
     public RowWinningStrategy(int boardSize) {
         this.boardSize = boardSize;
@@ -33,5 +33,19 @@ public class RowWinningStrategy implements WinningStrategy {
         currRowMap.put(currPlayer, cellsOccupied + 1);
 
         return currRowMap.get(currPlayer) == boardSize;
+    }
+
+    @Override
+    public void onMoveUndone(Board board, Move move) {
+        Player currPlayer = move.getPlayer();
+        int currRow = move.getCell().getRow();
+
+        Map<Player, Integer> currRowMap = rowLookupTable.get(currRow);
+        int cellsOccupied = currRowMap.getOrDefault(currPlayer, 0);
+        if (cellsOccupied <= 1) {
+            currRowMap.remove(currPlayer);
+        } else {
+            currRowMap.put(currPlayer, cellsOccupied - 1);
+        }
     }
 }
