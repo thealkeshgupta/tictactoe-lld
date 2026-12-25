@@ -4,6 +4,7 @@ package com.tictactoe;
 import com.tictactoe.controller.GameController;
 import com.tictactoe.model.Game;
 import com.tictactoe.model.Symbol;
+import com.tictactoe.model.enums.GameStatus;
 import com.tictactoe.model.player.HumanPlayer;
 import com.tictactoe.model.player.Player;
 import com.tictactoe.strategy.ColumnWinningStrategy;
@@ -29,8 +30,19 @@ public class Client {
 
         GameController gameController = new GameController();
 
-        gameController.startGame(boardSize, players, winningStrategies);
+        Game game = gameController.startGame(boardSize, players, winningStrategies);
 
-        System.out.println("[Checkpoint 1] Game creation Successful");
+        while(gameController.getGameStatus(game).equals(GameStatus.IN_PROGRESS)){
+            gameController.printBoard(game);
+            gameController.makeMove(game);
+        }
+
+        if(gameController.getGameStatus(game).equals(GameStatus.DRAW)){
+            System.out.println("The Game is a DRAW!");
+        }
+
+        if(gameController.getGameStatus(game).equals(GameStatus.WON)){
+            System.out.println(gameController.getWinner(game) + " has WON!!");
+        }
     }
 }

@@ -1,5 +1,7 @@
 package com.tictactoe.model;
 
+import com.tictactoe.model.enums.CellState;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -17,5 +19,48 @@ public class Board {
                 this.cells.get(i).add(new Cell(i, j));
             }
         }
+    }
+
+    public void printBoard(){
+        for(int i = 0; i<size; i++){
+            for(int j = 0; j<size; j++){
+                this.cells.get(i).get(j).printCell();
+            }
+            System.out.print("\n");
+        }
+    }
+
+    public void updateBoard(Move move){
+        Cell currCell = move.getCell();
+
+        int row = currCell.getRow();
+        int column = currCell.getCol();
+
+        if(row < 0 || row >= size || column < 0 || column >= size){
+            throw new IllegalStateException("Your move is invalid - Out of Bound");
+        }
+
+        if(cells.get(row).get(column).getCellState().equals(CellState.FILLED)){
+            throw new IllegalStateException("You cannot make a move on a filled cell");
+        }
+
+        cells.get(row).get(column).setPlayer(move.getPlayer());
+        cells.get(row).get(column).setCellState(CellState.FILLED);
+    }
+
+    public int getSize() {
+        return size;
+    }
+
+    public void setSize(int size) {
+        this.size = size;
+    }
+
+    public List<List<Cell>> getCells() {
+        return cells;
+    }
+
+    public void setCells(List<List<Cell>> cells) {
+        this.cells = cells;
     }
 }

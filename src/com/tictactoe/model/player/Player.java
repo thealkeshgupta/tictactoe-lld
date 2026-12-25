@@ -1,5 +1,6 @@
 package com.tictactoe.model.player;
 
+import com.tictactoe.model.Move;
 import com.tictactoe.model.Symbol;
 import com.tictactoe.model.enums.PlayerType;
 
@@ -8,6 +9,8 @@ public abstract class Player {
     private int playerId;
     private Symbol symbol;
     private PlayerType playerType;
+
+    public abstract Move makeMove();
 
     public Player(String name, int playerId, Symbol symbol, PlayerType playerType) {
         this.name = name;

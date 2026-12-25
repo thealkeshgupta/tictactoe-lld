@@ -15,6 +15,14 @@ public class Cell {
         this.cellState = CellState.EMPTY;
     }
 
+    public void printCell(){
+        if(this.cellState.equals(CellState.EMPTY)){
+            System.out.print("|     |");
+        } else {
+            System.out.print("|  " + player.getSymbol().getX() + "  |");
+        }
+    }
+
     public int getRow() {
         return row;
     }

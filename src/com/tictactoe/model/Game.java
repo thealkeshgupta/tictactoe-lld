@@ -29,6 +29,50 @@ public class Game {
         this(builder.boardSize, builder.players, builder.winningStrategies);
     }
 
+    public void makeMove() {
+        Player player = players.get(currentPlayer);
+
+        System.out.println("It's " + player.getName() + "'s turn");
+        Move move = player.makeMove();
+
+        try {
+            board.updateBoard(move);
+            moves.add(move);
+
+            if(checkMove(move)){
+                gameStatus = GameStatus.WON;
+                winner = player;
+                return;
+            }
+
+            if(gameDrawn()){
+                gameStatus = GameStatus.DRAW;
+                return;
+            }
+
+            currentPlayer = (currentPlayer + 1) % players.size();
+        } catch(IllegalStateException ex){
+            System.out.println("Wrong Move : " + ex.getMessage());
+            System.out.println("Try again!");
+            this.makeMove();
+        }
+    }
+
+    public boolean checkMove(Move move){
+        boolean hasWon = false;
+
+        for(WinningStrategy winningStrategy : winningStrategies){
+            hasWon = hasWon || winningStrategy.checkWinner(board, move);
+        }
+
+        return hasWon;
+    }
+
+    public boolean gameDrawn(){
+        int size = board.getSize();
+        return moves.size() == size * size;
+    }
+
     public static Builder getBuilder(){
         return new Builder();
     }
