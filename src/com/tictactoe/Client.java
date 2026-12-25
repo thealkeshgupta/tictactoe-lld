@@ -6,6 +6,9 @@ import com.tictactoe.model.Game;
 import com.tictactoe.model.Symbol;
 import com.tictactoe.model.player.HumanPlayer;
 import com.tictactoe.model.player.Player;
+import com.tictactoe.strategy.ColumnWinningStrategy;
+import com.tictactoe.strategy.DiagonalWinningStrategy;
+import com.tictactoe.strategy.RowWinningStrategy;
 import com.tictactoe.strategy.WinningStrategy;
 
 import java.util.ArrayList;
@@ -22,7 +25,7 @@ public class Client {
                         new Symbol('O', "Naught"))
         );
 
-        List<WinningStrategy> winningStrategies = new ArrayList<>();
+        List<WinningStrategy> winningStrategies = List.of(new RowWinningStrategy(boardSize), new ColumnWinningStrategy(boardSize), new DiagonalWinningStrategy(boardSize));
 
         GameController gameController = new GameController();
 

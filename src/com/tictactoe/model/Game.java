@@ -67,9 +67,9 @@ public class Game {
                 throw new IllegalArgumentException("Number of Players cannot exceed or equal board size or be less than 3");
             }
 
-//            if(this.winningStrategies.isEmpty()){
-//                throw new IllegalArgumentException("Winning Strategy cannot be empty");
-//            }
+            if(this.winningStrategies.isEmpty()){
+                throw new IllegalArgumentException("Winning Strategy cannot be empty");
+            }
         }
     }
 

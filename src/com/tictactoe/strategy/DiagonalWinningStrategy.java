@@ -1,0 +1,44 @@
+package com.tictactoe.strategy;
+
+import com.tictactoe.model.Board;
+import com.tictactoe.model.Move;
+import com.tictactoe.model.player.Player;
+
+import java.util.HashMap;
+import java.util.Map;
+
+public class DiagonalWinningStrategy implements WinningStrategy {
+    int boardSize;
+    Map<Player, Integer> onDiagonalMap;
+    Map<Player, Integer> offDiagonalMap;
+
+    public DiagonalWinningStrategy(int boardSize) {
+        this.boardSize = boardSize;
+        this.onDiagonalMap = new HashMap<>();
+        this.offDiagonalMap = new HashMap<>();
+    }
+
+    @Override
+    public boolean checkWinner(Board board, Move move) {
+        Player currPlayer = move.getPlayer();
+        int currRow = move.getCell().getRow();
+        int currCol = move.getCell().getCol();
+
+        if(currRow == currCol){
+            return updateCount(this.onDiagonalMap, currPlayer);
+        }
+
+        if(currRow + currCol == boardSize - 1){
+            return updateCount(this.offDiagonalMap, currPlayer);
+        }
+
+        return false;
+    }
+
+    public boolean updateCount(Map<Player, Integer> diagonalMap, Player currPlayer){
+        int currCount = diagonalMap.getOrDefault(currPlayer, 0);
+        diagonalMap.put(currPlayer, currCount + 1);
+
+        return diagonalMap.get(currPlayer) == boardSize;
+    }
+}
