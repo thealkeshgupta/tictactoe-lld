@@ -12,7 +12,7 @@ import java.util.Map;
 
 class BotMoveHelper {
     static final char EMPTY = '\0';
-    static final int WIN_SCORE = 10;
+    static final int WIN_SCORE = 1_000_000;
 
     private BotMoveHelper() {
     }
@@ -106,7 +106,68 @@ class BotMoveHelper {
             mainDiagonal &= grid[i][i] == mark;
             offDiagonal &= grid[i][size - 1 - i] == mark;
         }
-        return mainDiagonal || offDiagonal;
+        if (mainDiagonal || offDiagonal) {
+            return true;
+        }
+
+        // Mirror BlockWinningStrategy: four marks in any 2x2 block also wins.
+        for (int i = 0; i < size - 1; i++) {
+            for (int j = 0; j < size - 1; j++) {
+                if (grid[i][j] == mark && grid[i][j + 1] == mark
+                        && grid[i + 1][j] == mark && grid[i + 1][j + 1] == mark) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // Heuristic score for non-terminal positions (positive favours botMark).
+    static int evaluate(char[][] grid, char botMark, char opponentMark, int size) {
+        int score = 0;
+        for (int i = 0; i < size; i++) {
+            score += evaluateLine(grid, i, 0, 0, 1, size, botMark, opponentMark);
+            score += evaluateLine(grid, 0, i, 1, 0, size, botMark, opponentMark);
+        }
+        score += evaluateLine(grid, 0, 0, 1, 1, size, botMark, opponentMark);
+        score += evaluateLine(grid, 0, size - 1, 1, -1, size, botMark, opponentMark);
+
+        for (int i = 0; i < size - 1; i++) {
+            for (int j = 0; j < size - 1; j++) {
+                int bot = 0;
+                int opponent = 0;
+                for (int r = 0; r < 2; r++) {
+                    for (int c = 0; c < 2; c++) {
+                        char cell = grid[i + r][j + c];
+                        if (cell == botMark) bot++;
+                        else if (cell == opponentMark) opponent++;
+                    }
+                }
+                score += lineScore(bot, opponent);
+            }
+        }
+        return score;
+    }
+
+    private static int evaluateLine(char[][] grid, int row, int col, int rowStep, int colStep,
+                                    int length, char botMark, char opponentMark) {
+        int bot = 0;
+        int opponent = 0;
+        for (int k = 0; k < length; k++) {
+            char cell = grid[row + k * rowStep][col + k * colStep];
+            if (cell == botMark) bot++;
+            else if (cell == opponentMark) opponent++;
+        }
+        return lineScore(bot, opponent);
+    }
+
+    private static int lineScore(int bot, int opponent) {
+        if (bot > 0 && opponent > 0) {
+            return 0; // Contested line cannot be completed by either player.
+        }
+        int marks = Math.max(bot, opponent);
+        int weight = marks * marks * marks;
+        return bot > 0 ? weight : -weight;
     }
 
     static boolean isFull(char[][] grid, int size) {

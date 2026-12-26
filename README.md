@@ -27,8 +27,10 @@ List all functional requirements, constraints, and extensibility expectations, a
 | **R3** | User-chosen symbols, no repeats | `GameBuilder` validates (**Builder Pattern**) |
 | **R4** | At most `1` bot | `GameBuilder` validates (**Builder Pattern**) |
 | **R5** | Bot difficulty: `easy` / `medium` / `hard` | `BotStrategy` + **Factory Pattern** |
-| **R6** | Configurable winning rules | `WinningStrategy` + **Factory Pattern** |
+| **R6** | Configurable winning rules | `WinningStrategy` + **Strategy Pattern** (`Client` wires the strategies) |
 | **R7** | Global undo of the last move | `Move` list + `GameSnapshot` |
+
+**Winning rules wired in `Client`:** a player wins by filling a **full row**, a **full column**, a **full diagonal**, **or all 4 cells of any 2×2 block** (`BlockWinningStrategy`). All four rules are checked after every move, and each strategy rolls back its own counters on undo via `onMoveUndone(...)`.
 
 ### Deep Dive: Undo — The Trade-offs (R7)
 
@@ -129,17 +131,20 @@ classDiagram
     class Player {
         <<abstract>>
         -String name
+        -int playerId
         -Symbol symbol
         -PlayerType playerType
+        +makeMove(board: Board) Move
     }
 
     class HumanPlayer {
+        +makeMove(board: Board) Move
     }
 
     class BotPlayer {
-        -BotDifficultyLevel difficultyLevel
-        -BotPlayingStrategy playingStrategy
-        +decideMove(board: Board) Move
+        -BotStrategyLevel level
+        -BotStrategy botStrategy
+        +makeMove(board: Board) Move
     }
 
     class PlayerType {
@@ -148,96 +153,104 @@ classDiagram
         BOT
     }
 
-    class BotDifficultyLevel {
+    class BotStrategyLevel {
         <<enumeration>>
         EASY
         MEDIUM
         HARD
     }
 
-    class PlayerFactory {
-        +createHumanPlayer(name: String, symbol: Symbol) HumanPlayer
-        +createBotPlayer(name: String, symbol: Symbol, level: BotDifficultyLevel) BotPlayer
+    class BotStrategyFactory {
+        +getBotStrategy(level: BotStrategyLevel) BotStrategy
     }
 
-    class BotPlayingStrategy {
+    class BotStrategy {
         <<interface>>
-        +decideMove(board: Board, botSymbol: Symbol) Move
+        +makeMove(board: Board) Move
     }
 
-    class EasyBotPlayingStrategy {
-        +decideMove(board: Board, botSymbol: Symbol) Move
+    class EasyBotStrategy {
+        +makeMove(board: Board) Move
     }
 
-    class MediumBotPlayingStrategy {
-        +decideMove(board: Board, botSymbol: Symbol) Move
+    class MediumBotStrategy {
+        +makeMove(board: Board) Move
     }
 
-    class HardBotPlayingStrategy {
-        +decideMove(board: Board, botSymbol: Symbol) Move
+    class HardBotStrategy {
+        -int MAX_DEPTH_FOR_LARGE_BOARDS
+        -long TIME_BUDGET_NANOS
+        +makeMove(board: Board) Move
+        -minimax(grid, depth, alpha, beta) int
     }
 
-    class BotPlayingStrategyFactory {
-        +get(level: BotDifficultyLevel) BotPlayingStrategy
+    class BotMoveHelper {
+        +toGrid(board: Board) char[][]
+        +getMarkers(board: Board) char[]
+        +findWinningMove(grid, mark, size) Move
+        +hasWon(grid, mark, size) boolean
+        +evaluate(grid, botMark, opponentMark, size) int
     }
 
     Player <|-- HumanPlayer
     Player <|-- BotPlayer
     Player --> "1" PlayerType
-    BotPlayer --> "1" BotDifficultyLevel
-    BotPlayer --> "1" BotPlayingStrategy
+    BotPlayer --> "1" BotStrategyLevel
+    BotPlayer --> "1" BotStrategy
+    BotPlayer ..> BotStrategyFactory : selects via
 
-    PlayerFactory ..> HumanPlayer : creates
-    PlayerFactory ..> BotPlayer : creates
-
-    BotPlayingStrategy <|.. EasyBotPlayingStrategy : first empty cell
-    BotPlayingStrategy <|.. MediumBotPlayingStrategy : win if it can
-    BotPlayingStrategy <|.. HardBotPlayingStrategy : win, block, centre, corner
-    BotPlayingStrategyFactory ..> BotPlayingStrategy : returns one
+    BotStrategy <|.. EasyBotStrategy : first empty cell
+    BotStrategy <|.. MediumBotStrategy : win, block, random
+    BotStrategy <|.. HardBotStrategy : win, block, bounded look-ahead
+    BotStrategyFactory ..> BotStrategy : returns one
+    EasyBotStrategy ..> BotMoveHelper : uses
+    MediumBotStrategy ..> BotMoveHelper : uses
+    HardBotStrategy ..> BotMoveHelper : uses
 ```
+
+`BotMoveHelper` is shared by the bot strategies. Its `hasWon(...)` mirrors every game rule — full row, full column, full diagonal, **and 2×2 block** — so the bot's immediate win/block checks agree with `Game`'s winning strategies. `evaluate(...)` scores unfinished positions for the bounded search used on larger boards.
 
 ---
 
-### Part 3: Winning Rules (Strategy + Factory)
+### Part 3: Winning Rules (Strategy)
 
 ```mermaid
 classDiagram
     class Game {
         -List~WinningStrategy~ winningStrategies
-        +makeMove(row: int, col: int) Move
+        +makeMove() void
+        +checkMove(move: Move) boolean
     }
 
     class WinningStrategy {
         <<interface>>
-        +isWinningMove(board: Board, move: Move) boolean
+        +checkWinner(board: Board, move: Move) boolean
+        +onMoveUndone(board: Board, move: Move) void
     }
 
     class RowWinningStrategy {
-        +isWinningMove(board: Board, move: Move) boolean
+        -List~Map~ rowLookupTable
+        +checkWinner(board: Board, move: Move) boolean
+        +onMoveUndone(board: Board, move: Move) void
     }
 
     class ColumnWinningStrategy {
-        +isWinningMove(board: Board, move: Move) boolean
+        -List~Map~ columnLookupTable
+        +checkWinner(board: Board, move: Move) boolean
+        +onMoveUndone(board: Board, move: Move) void
     }
 
     class DiagonalWinningStrategy {
-        +isWinningMove(board: Board, move: Move) boolean
+        -Map~Player, Integer~ onDiagonalMap
+        -Map~Player, Integer~ offDiagonalMap
+        +checkWinner(board: Board, move: Move) boolean
+        +onMoveUndone(board: Board, move: Move) void
     }
 
     class BlockWinningStrategy {
-        +isWinningMove(board: Board, move: Move) boolean
-    }
-
-    class WinningStrategyType {
-        <<enumeration>>
-        ROW
-        COLUMN
-        DIAGONAL
-        BLOCK_2X2
-    }
-
-    class WinningStrategyFactory {
-        +get(type: WinningStrategyType) WinningStrategy
+        -List~List~Map~~ blockLookupTable
+        +checkWinner(board: Board, move: Move) boolean
+        +onMoveUndone(board: Board, move: Move) void
     }
 
     Game --> "1..*" WinningStrategy
@@ -245,9 +258,9 @@ classDiagram
     WinningStrategy <|.. ColumnWinningStrategy : full column
     WinningStrategy <|.. DiagonalWinningStrategy : full diagonal
     WinningStrategy <|.. BlockWinningStrategy : full 2x2 block
-    WinningStrategyFactory ..> WinningStrategy : returns one
-    WinningStrategyFactory ..> WinningStrategyType : uses
 ```
+
+`BlockWinningStrategy` looks at every 2×2 block that contains the move just played and counts that player's marks in those blocks; reaching **4** marks in any 2×2 block wins. Like the other three strategies, it keeps lookup maps so checking a move is `O(1)` (up to 4 blocks per move) and undo rolls back its counters via `onMoveUndone(...)`. `Client` constructs and passes the four strategies directly to `Game`.
 
 ---
 
@@ -280,22 +293,27 @@ classDiagram
     }
     Player <|-- HumanPlayer
     Player <|-- BotPlayer
-    PlayerFactory ..> HumanPlayer : creates
-    PlayerFactory ..> BotPlayer : creates
 
-    BotPlayer --> "1" BotPlayingStrategy
-    BotPlayingStrategyFactory ..> BotPlayingStrategy : returns one
+    BotPlayer --> "1" BotStrategy
+    BotPlayer ..> BotStrategyFactory : selects via
 
-    class BotPlayingStrategy {
+    class BotStrategy {
         <<interface>>
     }
-    BotPlayingStrategy <|.. EasyBotPlayingStrategy
-    BotPlayingStrategy <|.. MediumBotPlayingStrategy
-    BotPlayingStrategy <|.. HardBotPlayingStrategy
+    BotStrategy <|.. EasyBotStrategy
+    BotStrategy <|.. MediumBotStrategy
+    BotStrategy <|.. HardBotStrategy
+
+    class BotMoveHelper {
+        +hasWon(...) boolean
+        +evaluate(...) int
+    }
+    EasyBotStrategy ..> BotMoveHelper
+    MediumBotStrategy ..> BotMoveHelper
+    HardBotStrategy ..> BotMoveHelper
+    BotStrategyFactory ..> BotStrategy : returns one
 
     %% Winning Rules
-    WinningStrategyFactory ..> WinningStrategy : returns one
-
     class WinningStrategy {
         <<interface>>
     }
@@ -336,15 +354,16 @@ src/com/tictactoe/
 └── strategy/
     ├── bot/
     │   ├── BotStrategy.java            # Strategy interface
-    │   ├── BotMoveHelper.java          # Shared grid/marker/win-detection helpers
+    │   ├── BotMoveHelper.java          # Grid/markers, win checks (incl. 2x2), position scoring
     │   ├── EasyBotStrategy.java        # First empty cell
     │   ├── MediumBotStrategy.java      # Win > Block > Random
-    │   └── HardBotStrategy.java        # Win > Block > Minimax (optimal)
+    │   └── HardBotStrategy.java        # Win > Block > bounded look-ahead
     └── winning/
         ├── WinningStrategy.java        # Strategy interface (+ onMoveUndone hook)
         ├── RowWinningStrategy.java     # Full row check (O(1) map + undo rollback)
         ├── ColumnWinningStrategy.java  # Full column check (O(1) map + undo rollback)
-        └── DiagonalWinningStrategy.java# Main/off diagonal check (O(1) map + undo rollback)
+        ├── DiagonalWinningStrategy.java# Main/off diagonal check (O(1) map + undo rollback)
+        └── BlockWinningStrategy.java   # Full 2x2 block check (O(1) maps + undo rollback)
 ```
 
 ---
@@ -429,7 +448,7 @@ flowchart TD
     C --> D{Bot difficulty}
     D -- EASY --> E[EasyBotStrategy picks first empty cell]
     D -- MEDIUM --> F[MediumBotStrategy: win, block, then random]
-    D -- HARD --> G[HardBotStrategy: win/block, then minimax]
+    D -- HARD --> G[HardBotStrategy: win/block, then bounded look-ahead]
     E --> H[Strategy returns Move with selected cell]
     F --> H
     G --> H
@@ -437,7 +456,7 @@ flowchart TD
     I --> J[Return Move to Game for validation and apply]
 ```
 
-> For the detailed decision logic inside each strategy, see **Step 6** below.
+> For the detailed decision logic inside each strategy — including why the hard bot uses bounded look-ahead on boards larger than 3x3 — see **Step 6** below.
 
 ---
 
@@ -458,7 +477,7 @@ flowchart TD
 ```
 
 ### 6.2 Medium Bot (`MediumBotStrategy`)
-Tries to win, then block opponent, else chooses a random empty cell.
+Tries to win, then block opponent, else chooses a random empty cell. Win/block checks use `BotMoveHelper.hasWon(...)`, which covers full rows, full columns, full diagonals, **and 2×2 blocks**.
 
 ```mermaid
 flowchart TD
@@ -475,7 +494,10 @@ flowchart TD
 ```
 
 ### 6.3 Hard Bot (`HardBotStrategy`)
-Uses minimax with alpha-beta pruning. It first checks immediate win/block, then evaluates remaining moves optimally.
+First checks for an immediate win or block (using `BotMoveHelper`, which knows about all four winning rules including 2×2 blocks). Then it looks ahead at possible future moves:
+
+- **3×3 board:** checks the whole game to the end (exhaustive minimax with alpha-beta pruning), so it plays optimally.
+- **Larger boards (e.g. 5×5):** checking every possible continuation is far too slow, so it only looks **3 moves ahead** and stops after **250 ms**, then picks the best move found so far. Unfinished positions are scored by `BotMoveHelper.evaluate(...)`, which rewards rows, columns, diagonals, and 2×2 blocks where only that player has marks (and penalizes the opponent's such lines).
 
 ```mermaid
 flowchart TD
@@ -484,26 +506,40 @@ flowchart TD
     C -- Yes --> D[Return winning move]
     C -- No --> E{Immediate blocking move?}
     E -- Yes --> F[Return blocking move]
-    E -- No --> G[For each empty cell: simulate bot move]
-    G --> H[Run minimax depth+1, minimizing opponent]
-    H --> I[Undo simulation]
-    I --> J{More empty cells?}
-    J -- Yes --> G
-    J -- No --> K[Select move with best score]
-    K --> L[Return best move]
+    E -- No --> G{Board size == 3?}
+    G -- Yes --> H[Search full game to the end]
+    G -- No: larger board --> I[Set limit: 3 moves ahead + 250 ms]
+    H --> J[For each empty cell: simulate bot move]
+    I --> J
+    J --> K[Look ahead, alternating bot and opponent]
+    K --> L{Reached end, depth/time limit?}
+    L -- End of game --> M[Win / loss / draw score]
+    L -- Cut off early --> N[Score board with BotMoveHelper.evaluate]
+    M --> O[Undo simulation]
+    N --> O
+    O --> P{More empty cells and time left?}
+    P -- Yes --> J
+    P -- No --> Q[Select move with best score]
+    Q --> R[Return best move]
 ```
 
-**Minimax scoring (as implemented):**
-- Bot win: `WIN_SCORE - depth` (prefers faster wins)
+**Scoring (as implemented):**
+- Bot win: `WIN_SCORE - depth` (`WIN_SCORE = 1_000_000`, prefers faster wins)
 - Opponent win: `depth - WIN_SCORE` (prefers slower losses)
 - Draw/full board: `0`
-- Alpha-beta pruning cuts branches that cannot improve the final decision.
+- Cut-off position: `BotMoveHelper.evaluate(...)` scores unblocked rows, columns, diagonals, and 2×2 blocks by how many marks of one player they contain (`marks³`), always well below `WIN_SCORE` so a real win beats a good-looking position.
+- Alpha-beta pruning skips branches that cannot improve the final decision.
+
+### Why the 5×5 board used to appear stuck on the bot's turn
+`Client` uses the `HARD` bot. Previously the hard bot tried to check **every possible way the rest of the game could play out** from every empty cell. On 3×3 that is small enough, but on 5×5 the number of possibilities explodes and the bot never returned a move — so the game looked frozen at `It's Mark's turn`.
+
+The fix caps how far (3 moves) and how long (250 ms) the hard bot searches on boards larger than 3×3, and gives it a simple way to judge a position when it stops early. The bot now responds in a few milliseconds on 5×5. Since `BlockWinningStrategy` was also added to `Client`, `BotMoveHelper.hasWon(...)` was updated to recognize 2×2 block wins so the bot's win/block checks match the actual game rules.
 
 ---
 
 ## Step 7: Winning Evaluation Flow
 
-After a valid move is applied, `Game` checks all configured winning strategies.
+After a valid move is applied, `Game` checks all configured winning strategies: `RowWinningStrategy` (full row), `ColumnWinningStrategy` (full column), `DiagonalWinningStrategy` (full main/off diagonal), and `BlockWinningStrategy` (4 marks in a 2×2 block). The bot strategies use the same four rules via `BotMoveHelper.hasWon(...)`, so what the bot tries to win or block always matches what `Game` accepts as a win.
 
 ```mermaid
 flowchart TD
@@ -536,7 +572,7 @@ Undo is implemented using the **Snapshot approach** (R7): before each valid move
 ### Why this works well here
 - Tic-Tac-Toe state is small, so copying the board is cheap.
 - Restoring a snapshot is simple and safe (no risk of forgetting to revert one field).
-- Winning strategies are `O(1)` and stateful (row/column/diagonal maps), so undo also rolls back strategy counters via `WinningStrategy.onMoveUndone(...)` before restoring the snapshot.
+- Winning strategies are `O(1)` and stateful (row/column/diagonal/2×2 block maps), so undo also rolls back strategy counters via `WinningStrategy.onMoveUndone(...)` before restoring the snapshot.
 
 ### Generic undo rule (implemented)
 - **Undo primitive:** undo exactly **1 last move** (pop one snapshot and restore state).

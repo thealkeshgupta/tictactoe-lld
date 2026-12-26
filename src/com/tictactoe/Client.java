@@ -9,16 +9,13 @@ import com.tictactoe.model.enums.GameStatus;
 import com.tictactoe.model.player.BotPlayer;
 import com.tictactoe.model.player.HumanPlayer;
 import com.tictactoe.model.player.Player;
-import com.tictactoe.strategy.winning.ColumnWinningStrategy;
-import com.tictactoe.strategy.winning.DiagonalWinningStrategy;
-import com.tictactoe.strategy.winning.RowWinningStrategy;
-import com.tictactoe.strategy.winning.WinningStrategy;
+import com.tictactoe.strategy.winning.*;
 
 import java.util.List;
 
 public class Client {
     public static void main(String[] args) {
-        int boardSize = 3;
+        int boardSize = 5;
 
         HumanPlayer player1 = HumanPlayer.getBuilder()
                                 .setPlayerId(123)
@@ -44,7 +41,12 @@ public class Client {
                 hardBot
         );
 
-        List<WinningStrategy> winningStrategies = List.of(new RowWinningStrategy(boardSize), new ColumnWinningStrategy(boardSize), new DiagonalWinningStrategy(boardSize));
+        List<WinningStrategy> winningStrategies = List.of(
+                                                    new RowWinningStrategy(boardSize),
+                                                    new ColumnWinningStrategy(boardSize),
+                                                    new DiagonalWinningStrategy(boardSize),
+                                                    new BlockWinningStrategy(boardSize)
+                                                );
 
         GameController gameController = new GameController();
 
